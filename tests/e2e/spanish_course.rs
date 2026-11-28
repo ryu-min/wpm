@@ -479,90 +479,77 @@ fn exam_correct_except_two(screen: &str) -> Vec<u8> {
     }
 }
 
+fn four_error_rounds(screen: &str) -> Vec<u8> {
+    let pairs = if screen.find("вода agua").unwrap() < screen.find("кофе café").unwrap() {
+        ["вода agua", "кофе cafe"]
+    } else {
+        ["кофе cafe", "вода agua"]
+    };
+    format!("{}\r", pairs.repeat(4).join("\r")).into_bytes()
+}
+fn final_error_round(screen: &str) -> Vec<u8> {
+    // After four rounds the three-line viewport includes the preceding pair.
+    let pairs = if screen.rfind("вода agua").unwrap() < screen.rfind("кофе café").unwrap()
+    {
+        ["вода agua", "кофе cafe"]
+    } else {
+        ["кофе cafe", "вода agua"]
+    };
+    pairs.join("\r").into_bytes()
+}
+
 #[test]
 fn exam_two_errors_train_and_repeat_only_the_missed_pairs() {
     let data = TestDataDir::new();
     let mut keys = vec![DOWN, DOWN, RIGHT, ENTER];
     let mut responses = vec![];
-    for _ in 0..count() {
-        responses.push((keys.len(), exam_correct_except_two as fn(&str) -> Vec<u8>));
-        keys.extend([b"".as_slice(), ENTER]);
-    }
-    let result_at = keys.len() - 1;
-    fn missed_pair(screen: &str) -> Vec<u8> {
-        if screen.find("вода agua").unwrap_or(usize::MAX)
-            < screen.find("кофе café").unwrap_or(usize::MAX)
-        {
-            "вода agua".as_bytes().to_vec()
-        } else {
-            "кофе cafe".as_bytes().to_vec()
+    let result_at =
+        append_exam_answers(&mut keys, &mut responses, count(), exam_correct_except_two);
+    keys.extend([DOWN, ENTER]);
+    let mut rounds = Vec::new();
+    for repeat in 0..3 {
+        let start = keys.len() - 1;
+        responses.push((keys.len(), four_error_rounds));
+        keys.push(b"");
+        let fourth = keys.len() - 1;
+        responses.push((keys.len(), final_error_round));
+        keys.push(b"");
+        rounds.push((start, fourth, keys.len() - 1));
+        if repeat < 2 {
+            keys.push(ENTER);
         }
     }
-    fn other_pair(screen: &str) -> Vec<u8> {
-        if screen.find("вода agua").unwrap_or(usize::MAX)
-            < screen.find("кофе café").unwrap_or(usize::MAX)
-        {
-            "кофе cafe".as_bytes().to_vec()
-        } else {
-            "вода agua".as_bytes().to_vec()
-        }
+    keys.extend([ESC, ESC]);
+    let observations: Vec<super::common::CellObservation> = rounds
+        .iter()
+        .flat_map(|&(start, fourth, finish)| {
+            [
+                (
+                    start,
+                    (|s: &str, _: &[_]| s.contains("0 wpm") && s.contains("0.0s"))
+                        as fn(&str, &[_]) -> bool,
+                ),
+                (
+                    fourth,
+                    (|s: &str, _: &[_]| s.contains("wpm") && !s.contains("Точность печати"))
+                        as fn(&str, &[_]) -> bool,
+                ),
+                (
+                    finish,
+                    (|s: &str, _: &[_]| s.contains("Точность печати")) as fn(&str, &[_]) -> bool,
+                ),
+            ]
+        })
+        .collect();
+    let r = super::common::run_course_observing(&keys, data.as_ref(), &responses, &observations);
+    assert!(r.screens[result_at].contains("Правильно 18 из 20"));
+    for (_, _, finish) in rounds {
+        assert!(
+            r.screens[finish].contains("100.0%"),
+            "{}",
+            r.screens[finish]
+        );
     }
-    keys.extend([
-        b"\x1b[B\r".as_slice(),
-        "вода agua".as_bytes(),
-        ENTER,
-        "кофе cafe".as_bytes(),
-    ]);
-    responses.push((result_at + 2, missed_pair));
-    responses.push((result_at + 4, other_pair));
-    let finish = keys.len() - 1;
-    keys.extend([
-        ENTER,
-        "вода agua".as_bytes(),
-        ENTER,
-        "кофе cafe".as_bytes(),
-        DOWN,
-        ENTER,
-        ENTER,
-        ESC,
-        ESC,
-    ]);
-    responses.push((finish + 2, missed_pair));
-    responses.push((finish + 4, other_pair));
-    let r = super::common::run_course_observing(
-        &keys,
-        data.as_ref(),
-        &responses,
-        &[
-            (result_at, |s, _| s.contains("Правильно 18 из 20")),
-            (result_at + 1, |s, _| s.contains("wpm")),
-            (finish, |s, _| s.contains("Точность печати")),
-            (finish + 1, |s, _| s.contains("wpm")),
-            (finish + 4, |s, _| s.contains("Точность печати")),
-            (finish + 6, |s, _| s.contains("Модуль")),
-            (finish + 7, |s, _| s.contains("1 из 20")),
-        ],
-    );
-    assert!(
-        r.screens[result_at].contains("Правильно 18 из 20"),
-        "{}",
-        r.screens[result_at]
-    );
-    assert!(
-        r.screens[finish].contains("100.0%"),
-        "{}",
-        r.screens[finish]
-    );
-    assert!(
-        r.screens[finish + 4].contains("100.0%"),
-        "{}",
-        r.screens[finish + 4]
-    );
-    assert!(
-        r.screens[finish + 7].contains("1 из 20"),
-        "{}",
-        r.screens[finish + 7]
-    );
 }
 
 #[test]
@@ -827,47 +814,35 @@ fn exam_one_real_error_among_replacements_drives_review_and_training() {
     let mut keys = vec![DOWN, DOWN, RIGHT, ENTER];
     let mut responses = vec![];
     let finish = append_exam_answers(&mut keys, &mut responses, count(), one_error);
-    keys.extend([
-        ENTER,
-        ESC,
-        DOWN,
-        ENTER,
-        "кофе cafe".as_bytes(),
-        ENTER,
-        "кофе cafe".as_bytes(),
-        ESC,
-        ESC,
-    ]);
-    let result = super::common::run_course_observing(
+    keys.extend([ENTER, ESC, DOWN, ENTER]);
+    let start = keys.len() - 1;
+    for round in 0..5 {
+        if round > 0 {
+            keys.push(ENTER);
+        }
+        keys.push("кофе cafe".as_bytes());
+    }
+    let done = keys.len() - 1;
+    keys.extend([ESC, ESC]);
+    let r = super::common::run_course_observing(
         &keys,
         data.as_ref(),
         &responses,
         &[
-            (finish, |s, _| s.contains("Правильно 19 из 20 (95 %)")),
-            (finish + 1, |s, _| s.contains("Верный ответ")),
-            (finish + 4, |s, _| s.contains("wpm")),
-            (finish + 5, |s, _| s.contains("Точность печати")),
-            (finish + 6, |s, _| s.contains("wpm")),
-            (finish + 7, |s, _| s.contains("Точность печати")),
+            (start, |s, _| s.contains("wpm")),
+            (done, |s, _| s.contains("Точность печати")),
         ],
     );
-    let review = &result.screens[finish + 1];
-    assert!(
-        review.contains("CaFi") && review.contains("café"),
-        "{review}"
-    );
-    assert_eq!(review.matches("Верный ответ").count(), 1, "{review}");
-    assert!(!review.contains("agua"), "{review}");
-    for index in [finish + 4, finish + 6] {
-        let training = &result.screens[index];
-        assert!(training.contains("кофе café"), "{training}");
-        assert!(!training.contains("вода agua"), "{training}");
-    }
-    for index in [finish + 5, finish + 7] {
+    assert!(r.screens[finish].contains("Правильно 19 из 20 (95 %)"));
+    assert!(r.screens[finish + 1].contains("CaFi"));
+    assert!(!r.screens[start].contains("вода agua"));
+    assert!(r.screens[done].contains("100.0%"));
+    for index in (start..done).step_by(2) {
         assert!(
-            result.screens[index].contains("100.0%"),
+            r.cells[index].iter().any(|(t, a)| t == "é"
+                && a.background() == termwiz::color::ColorAttribute::PaletteIndex(8)),
             "{}",
-            result.screens[index]
+            r.screens[index]
         );
     }
 }
@@ -1072,4 +1047,264 @@ fn exam_result_opens_errors_on_request_and_returns_to_same_menu() {
         "{}",
         r.screens[result_at + 9]
     );
+}
+
+fn wrong_water(screen: &str, wrong: &[u8]) -> Vec<u8> {
+    if current_exam_entry(screen)["target"] == "agua" {
+        wrong.to_vec()
+    } else {
+        replaced_exam_answer(screen)
+    }
+}
+fn missing_water(screen: &str) -> Vec<u8> {
+    wrong_water(screen, b"aga")
+}
+fn extra_water(screen: &str) -> Vec<u8> {
+    wrong_water(screen, b"agxua")
+}
+fn trailing_water(screen: &str) -> Vec<u8> {
+    wrong_water(screen, b"aguax")
+}
+fn empty_water(screen: &str) -> Vec<u8> {
+    wrong_water(screen, b" ")
+}
+fn composed_cafe(screen: &str) -> Vec<u8> {
+    if current_exam_entry(screen)["target"] == "café" {
+        "cafe\u{301}x".as_bytes().to_vec()
+    } else {
+        replaced_exam_answer(screen)
+    }
+}
+fn highlighted_letters(cells: &[(String, termwiz::cell::CellAttributes)]) -> String {
+    cells
+        .iter()
+        .filter(|(_, a)| a.background() == termwiz::color::ColorAttribute::PaletteIndex(8))
+        .map(|(t, _)| t.as_str())
+        .collect()
+}
+
+#[test]
+fn error_training_marks_exact_edits_and_preserves_matching_suffixes() {
+    for (respond, marked) in [
+        (missing_water as fn(&str) -> Vec<u8>, "u"),
+        (extra_water, "u"),
+        (trailing_water, "a"),
+        (empty_water, "agua"),
+        (composed_cafe, "é"),
+    ] {
+        let data = TestDataDir::new();
+        let mut keys = vec![DOWN, DOWN, RIGHT, ENTER];
+        let mut responses = vec![];
+        append_exam_answers(&mut keys, &mut responses, count(), respond);
+        keys.extend([DOWN, ENTER]);
+        let start = keys.len() - 1;
+        keys.extend([ESC, ESC]);
+        let r = super::common::run_course_observing(
+            &keys,
+            data.as_ref(),
+            &responses,
+            &[(start, |s, c| {
+                s.contains("wpm") && !highlighted_letters(c).is_empty()
+            })],
+        );
+        assert_eq!(highlighted_letters(&r.cells[start]), marked.repeat(3));
+        assert_eq!(r.screens[start].contains("кофе café"), marked == "é");
+    }
+}
+
+#[test]
+fn error_training_background_survives_input_correction_repeat_and_boundary_backspace() {
+    fn one_error(screen: &str) -> Vec<u8> {
+        if current_exam_entry(screen)["target"] == "café" {
+            " СФАИ ".as_bytes().to_vec()
+        } else {
+            replaced_exam_answer(screen)
+        }
+    }
+    fn marked_cursor(_: &str, c: &[(String, termwiz::cell::CellAttributes)]) -> bool {
+        use termwiz::{cell::Underline, color::ColorAttribute};
+        c.iter().any(|(t, a)| {
+            t == "é"
+                && a.background() == ColorAttribute::PaletteIndex(8)
+                && a.foreground() == ColorAttribute::PaletteIndex(3)
+                && a.underline() != Underline::None
+        })
+    }
+    let data = TestDataDir::new();
+    let mut keys = vec![DOWN, DOWN, RIGHT, ENTER];
+    let mut responses = vec![];
+    append_exam_answers(&mut keys, &mut responses, count(), one_error);
+    keys.extend([DOWN, ENTER]);
+    let start = keys.len() - 1;
+    keys.extend([
+        "кофе caf".as_bytes(),
+        b"x",
+        b"\x7f",
+        b"e",
+        ENTER,
+        b"\x7f",
+        ENTER,
+        "кофе cafe\rкофе cafe\rкофе cafe\rкофе cafx".as_bytes(),
+        ENTER,
+        ESC,
+        ESC,
+    ]);
+    let done = start + 8;
+    let r = super::common::run_course_observing(
+        &keys,
+        data.as_ref(),
+        &responses,
+        &[
+            (start, |_, c| highlighted_letters(c) == "ééé"),
+            (start + 1, marked_cursor),
+            (start + 2, |_, c| {
+                c.iter().any(|(t, a)| {
+                    t == "é"
+                        && a.strikethrough()
+                        && a.background() == termwiz::color::ColorAttribute::PaletteIndex(8)
+                })
+            }),
+            (start + 3, marked_cursor),
+            (start + 4, |_, c| {
+                c.iter().any(|(t, a)| {
+                    t == "é"
+                        && a.foreground() == termwiz::color::ColorAttribute::PaletteIndex(2)
+                        && a.background() == termwiz::color::ColorAttribute::PaletteIndex(8)
+                })
+            }),
+            (done, |s, _| s.contains("Точность печати")),
+            (done + 1, |s, c| {
+                s.contains("0 wpm") && s.contains("0.0s") && highlighted_letters(c) == "ééé"
+            }),
+        ],
+    );
+    assert!(!r.screens[done].contains("100.0%"));
+    assert_eq!(
+        r.cells[start + 5]
+            .iter()
+            .filter(|(_, a)| a.underline() != termwiz::cell::Underline::None)
+            .count(),
+        1
+    );
+    assert!(
+        !r.cells[start + 6]
+            .iter()
+            .any(|(t, a)| t == "к" && a.underline() != termwiz::cell::Underline::None)
+    );
+    assert!(r.screens[done + 2].contains("Модуль"));
+}
+
+#[test]
+fn error_training_keeps_original_positions_while_wrapping_and_resizing() {
+    fn response(screen: &str) -> Vec<u8> {
+        let entry = current_exam_entry(screen);
+        if entry["target"] == "aquí tiene" {
+            "aquí tienx".as_bytes().to_vec()
+        } else {
+            entry["target"].as_str().unwrap().as_bytes().to_vec()
+        }
+    }
+    fn marks_e(_: &str, cells: &[(String, termwiz::cell::CellAttributes)]) -> bool {
+        let marked = highlighted_letters(cells);
+        !marked.is_empty() && marked.chars().all(|c| c == 'e')
+    }
+    let data = TestDataDir::new();
+    let cat = catalog();
+    let module = &cat["modules"][1];
+    let topic = &module["topics"][8];
+    selected_exam(&data, module, topic);
+    let mut keys = vec![ENTER];
+    let mut responses = vec![];
+    append_exam_answers(
+        &mut keys,
+        &mut responses,
+        topic["entries"].as_array().unwrap().len(),
+        response,
+    );
+    keys.extend([DOWN, ENTER]);
+    let start = keys.len() - 1;
+    keys.extend([
+        "вот, держите (вежливое обращение) aquí tien".as_bytes(),
+        b"",
+        b"",
+        b"e",
+        ENTER,
+        ESC,
+        ESC,
+    ]);
+    let r = super::common::run_course_resizing(
+        &keys,
+        data.as_ref(),
+        &responses,
+        &[
+            (start, marks_e),
+            (start + 1, marks_e),
+            (start + 2, marks_e),
+            (start + 3, marks_e),
+            (start + 4, marks_e),
+            (start + 5, marks_e),
+        ],
+        &[(start + 2, 40), (start + 3, 120)],
+    );
+    for index in [start + 1, start + 2, start + 3] {
+        assert!(
+            r.cells[index].iter().any(|(t, a)| t == "e"
+                && a.underline() != termwiz::cell::Underline::None
+                && a.background() == termwiz::color::ColorAttribute::PaletteIndex(8)),
+            "{}",
+            r.screens[index]
+        );
+    }
+    assert!(r.screens[start + 6].contains("Модуль"));
+}
+
+#[test]
+fn error_training_excludes_accepted_alternative_from_every_round() {
+    fn response(screen: &str) -> Vec<u8> {
+        let entry = current_exam_entry(screen);
+        match entry["target"].as_str().unwrap() {
+            "apartamento" | "piso" => " ЗШЫЩ ".as_bytes().to_vec(),
+            "con" => b"xon".to_vec(),
+            _ => replaced_exam_answer(screen),
+        }
+    }
+    let data = TestDataDir::new();
+    let cat = catalog();
+    let module = &cat["modules"][1];
+    let topic = module["topics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["id"] == "topic-011")
+        .unwrap();
+    selected_exam(&data, module, topic);
+    let mut keys = vec![ENTER];
+    let mut responses = vec![];
+    append_exam_answers(
+        &mut keys,
+        &mut responses,
+        topic["entries"].as_array().unwrap().len(),
+        response,
+    );
+    keys.extend([DOWN, ENTER]);
+    let start = keys.len() - 1;
+    for round in 0..5 {
+        if round > 0 {
+            keys.push(ENTER);
+        }
+        keys.push("с con".as_bytes());
+    }
+    let done = keys.len() - 1;
+    keys.extend([ESC, ESC]);
+    let r = super::common::run_course_observing(
+        &keys,
+        data.as_ref(),
+        &responses,
+        &[(done, |s, _| s.contains("Точность печати"))],
+    );
+    for index in start..done {
+        assert!(!r.screens[index].contains("apartamento"));
+        assert!(!r.screens[index].contains("piso"));
+    }
+    assert!(r.screens[done].contains("100.0%"));
 }

@@ -190,8 +190,8 @@ impl Session {
     }
 }
 pub(crate) struct Training {
-    pub entries: Vec<Entry>,
     pub title: String,
+    pub highlights: Vec<bool>,
     pub typing: super::TypingSession,
 }
 impl Training {
@@ -201,15 +201,155 @@ impl Training {
             true,
         );
         Self {
-            entries,
             title,
+            highlights: vec![],
             typing: super::TypingSession::new(text).with_languages(policies),
         }
     }
+    pub fn mistakes(session: &Session) -> Self {
+        let mistakes = session.mistakes();
+        let entries: Vec<_> = (0..5)
+            .flat_map(|_| mistakes.iter().map(|&i| session.entries[i].clone()))
+            .collect();
+        let mut round = Vec::new();
+        for &i in &mistakes {
+            let entry = &session.entries[i];
+            round.extend(std::iter::repeat_n(
+                false,
+                super::language::units(&entry.ru).len() + 1,
+            ));
+            round.extend(mistake_mask(&entry.target, &session.answers[i]));
+            round.push(false);
+        }
+        let mut highlights = round.repeat(5);
+        highlights.pop();
+        let mut training = Self::new(entries, session.title.clone());
+        training.highlights = highlights;
+        training
+    }
 }
+/// Align canonical graphemes with an answer, preserving matching suffixes after edits.
+fn mistake_mask(target: &str, answer: &str) -> Vec<bool> {
+    use super::language::{Language, accepts, units};
+    let target = units(target);
+    let answer = units(answer.trim());
+    let rows = target.len() + 1;
+    let cols = answer.len() + 1;
+    let mut costs = vec![0; rows * cols];
+    for i in (0..rows).rev() {
+        for j in (0..cols).rev() {
+            costs[i * cols + j] = if i == target.len() {
+                answer.len() - j
+            } else if j == answer.len() {
+                target.len() - i
+            } else {
+                let same = accepts(&answer[j], &target[i], Language::Spanish, true);
+                (costs[(i + 1) * cols + j + 1] + usize::from(!same))
+                    .min(costs[(i + 1) * cols + j] + 1)
+                    .min(costs[i * cols + j + 1] + 1)
+            };
+        }
+    }
+    let mut mask = vec![false; target.len()];
+    let (mut i, mut j) = (0, 0);
+    while i < target.len() || j < answer.len() {
+        let current = costs[i * cols + j];
+        if i < target.len() && j < answer.len() {
+            let same = accepts(&answer[j], &target[i], Language::Spanish, true);
+            if current == costs[(i + 1) * cols + j + 1] + usize::from(!same) {
+                mask[i] |= !same;
+                i += 1;
+                j += 1;
+                continue;
+            }
+        }
+        if i < target.len() && current == costs[(i + 1) * cols + j] + 1 {
+            mask[i] = true;
+            i += 1;
+        } else {
+            if !mask.is_empty() {
+                let marked = i.min(mask.len() - 1);
+                mask[marked] = true;
+            }
+            j += 1;
+        }
+    }
+    mask
+}
+
 #[cfg(test)]
 mod training_tests {
     use super::*;
+    #[test]
+    fn original_error_masks_align_edits_and_accepted_forms() {
+        for (target, answer, positions) in [
+            ("café", "cafi", vec![3]),
+            ("hermano", "hirmano", vec![1]),
+            ("agua", "aga", vec![2]),
+            ("agua", "agxua", vec![2]),
+            ("agua", "aguax", vec![3]),
+            ("agua", "  ", vec![0, 1, 2, 3]),
+            ("café", " СФАИ ", vec![3]),
+            ("café", "cafe\u{301}x", vec![3]),
+            ("café", " CAFE ", vec![]),
+            ("aaaa", "aaa", vec![3]),
+        ] {
+            let mask = mistake_mask(target, answer);
+            let marked: Vec<_> = mask
+                .iter()
+                .enumerate()
+                .filter_map(|(i, &v)| v.then_some(i))
+                .collect();
+            assert_eq!(marked, positions, "{target} / {answer}");
+            assert_eq!(mask, mistake_mask(target, answer));
+        }
+        assert_eq!(mistake_mask("agua", &"x".repeat(10000)), vec![true; 4]);
+    }
+
+    #[test]
+    fn five_round_text_mask_and_reset_share_grapheme_positions() {
+        let mut session = Session::new(
+            vec![
+                Entry {
+                    ru: "кофе".into(),
+                    target: "cafe\u{301}".into(),
+                    alternatives: vec![],
+                },
+                Entry {
+                    ru: "брат".into(),
+                    target: "hermano".into(),
+                    alternatives: vec![],
+                },
+                Entry {
+                    ru: "квартира".into(),
+                    target: "apartamento".into(),
+                    alternatives: vec!["piso".into()],
+                },
+            ],
+            Mode::Training,
+            "Тест".into(),
+        );
+        session.answers = vec!["cafi".into(), "hirmano".into(), "piso".into()];
+        let mut t = Training::mistakes(&session);
+        assert_eq!(
+            t.typing.target_text(),
+            vec!["кофе cafe\u{301}\nбрат hermano"; 5].join("\n")
+        );
+        let units = super::super::language::units(t.typing.target_text());
+        assert_eq!(t.highlights.len(), units.len());
+        let marked: Vec<_> = units
+            .iter()
+            .zip(&t.highlights)
+            .filter_map(|(c, &v)| v.then_some(c.as_str()))
+            .collect();
+        assert_eq!(marked, ["é", "e"].repeat(5));
+        t.typing.add_char('x');
+        t.typing.reset();
+        assert!(t.typing.get_input().is_empty());
+        assert_eq!(t.typing.displayed_elapsed(), 0.0);
+        assert_eq!(t.highlights.iter().filter(|&&v| v).count(), 10);
+    }
+
     #[test]
     fn translation_policy_covers_full_pairs() {
         let mut t = Training::new(

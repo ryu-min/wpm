@@ -52,7 +52,7 @@ pub(crate) fn render(f: &mut Frame, app: &CourseApp) {
         Screen::Training(t) => {
             line(f, y, format!("Тренировка · {}", t.title), false);
             f.render_widget(
-                super::TypingWidget::new(&t.typing),
+                super::TypingWidget::new(&t.typing).with_highlights(&t.highlights),
                 Rect::new(a.x, y + 1, a.width, a.height.saturating_sub(y - a.y + 1)),
             );
         }

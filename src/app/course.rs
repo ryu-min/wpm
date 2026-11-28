@@ -179,9 +179,10 @@ impl CourseApp {
                 if key == KeyCode::Enter {
                     let old = std::mem::replace(&mut self.screen, Screen::Home);
                     if self.action == 0
-                        && let Screen::TrainingResult(t) = old
+                        && let Screen::TrainingResult(mut t) = old
                     {
-                        self.screen = Screen::Training(Training::new(t.entries, t.title));
+                        t.typing.reset();
+                        self.screen = Screen::Training(t);
                     }
                 }
             }
@@ -236,9 +237,7 @@ impl CourseApp {
                                 self.screen = Screen::Review(s);
                                 self.scroll = 0;
                             } else if action == ResultAction::TrainErrors {
-                                let entries =
-                                    s.mistakes().iter().map(|&i| s.entries[i].clone()).collect();
-                                self.screen = Screen::Training(Training::new(entries, s.title));
+                                self.screen = Screen::Training(Training::mistakes(&s));
                             } else {
                                 self.start();
                             }
@@ -361,6 +360,6 @@ mod tests {
         assert!(matches!(&a.screen,Screen::Result(s) if s.mistakes().len()==2));
         a.key(KeyCode::Down);
         a.key(KeyCode::Enter);
-        assert!(matches!(&a.screen,Screen::Training(t) if t.entries.len()==2));
+        assert!(matches!(&a.screen,Screen::Training(t) if !t.highlights.is_empty()));
     }
 }

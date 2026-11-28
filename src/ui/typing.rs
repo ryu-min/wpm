@@ -14,10 +14,18 @@ pub(crate) enum TypingAction {
 
 pub(crate) struct TypingWidget<'a> {
     session: &'a TypingSession,
+    highlights: &'a [bool],
 }
 impl<'a> TypingWidget<'a> {
     pub(crate) fn new(session: &'a TypingSession) -> Self {
-        Self { session }
+        Self {
+            session,
+            highlights: &[],
+        }
+    }
+    pub(crate) fn with_highlights(mut self, highlights: &'a [bool]) -> Self {
+        self.highlights = highlights;
+        self
     }
     pub(crate) fn handle_input(session: &mut TypingSession, key: KeyEvent) -> Option<TypingAction> {
         use crossterm::event::KeyCode;
@@ -175,7 +183,7 @@ impl Widget for TypingWidget<'_> {
             let spans: Vec<Span> = (0..line_length)
                 .map(|i| {
                     let global_idx = start + i;
-                    if global_idx < target_chars.len() {
+                    let mut span = if global_idx < target_chars.len() {
                         let target_char = &target_chars[global_idx];
                         if global_idx < input_chars.len() {
                             let input_char = &input_chars[global_idx];
@@ -204,7 +212,11 @@ impl Widget for TypingWidget<'_> {
                         }
                     } else {
                         Span::raw(" ")
+                    };
+                    if self.highlights.get(global_idx) == Some(&true) {
+                        span.style = span.style.bg(Color::DarkGray);
                     }
+                    span
                 })
                 .collect();
 

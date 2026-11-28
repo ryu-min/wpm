@@ -110,7 +110,10 @@ section is typed once in catalog order without a time limit. Completion is
 automatic at the last character, including when characters are incorrect.
 The result shows typing accuracy, WPM and elapsed time. Repeat starts with
 empty input and fresh statistics. Practice of exam mistakes types just those
-pairs and preserves that subset when repeated.
+pairs in five complete rounds, preserving their exam order. New typing errors
+do not add rounds. Repeating practice starts the same five rounds with fresh statistics.
+Original exam mistakes have a dark gray background in every round, including
+after typing and correcting the highlighted letters.
 
 Training uses Translation's default case-sensitive rules and physical layout
 conversion. Spanish positions accept simplified accents, including n for ñ.

@@ -194,6 +194,7 @@ fn run_binary_capture(
         course,
         interrupt,
         &[],
+        &[],
     )
 }
 
@@ -219,6 +220,29 @@ pub fn run_course_observing(
         true,
         false,
         observations,
+        &[],
+    )
+}
+
+pub fn run_course_resizing(
+    keys: &[&[u8]],
+    data_dir: &Path,
+    responses: &[ScreenResponse],
+    observations: &[CellObservation],
+    resizes: &[(usize, usize)],
+) -> TestRun {
+    run_binary_observing(
+        keys,
+        data_dir,
+        &[],
+        &[],
+        &[],
+        responses,
+        (80, 24),
+        true,
+        false,
+        observations,
+        resizes,
     )
 }
 
@@ -233,11 +257,12 @@ fn run_binary_observing(
     course: bool,
     interrupt: bool,
     observations: &[CellObservation],
+    resizes: &[(usize, usize)],
 ) -> TestRun {
+    let mut geometry = geometry;
     let mut command = script_command(geometry);
-    if interrupt {
-        command.env("WPM_PID_PATH", data_dir.join("process.pid"));
-    }
+    command.env("WPM_PID_PATH", data_dir.join("process.pid"));
+    command.env("WPM_TTY_PATH", data_dir.join("terminal.path"));
     for (name, value) in environment {
         command.env(name, value);
     }
@@ -304,6 +329,33 @@ fn run_binary_observing(
     let mut screens = Vec::with_capacity(keys.len());
     let mut cells = Vec::with_capacity(keys.len());
     for (index, key) in keys.iter().enumerate() {
+        if let Some((_, width)) = resizes.iter().find(|(at, _)| *at == index) {
+            let tty = fs::read_to_string(data_dir.join("terminal.path")).unwrap();
+            let pid = fs::read_to_string(data_dir.join("process.pid")).unwrap();
+            let status = Command::new("stty")
+                .args([
+                    if cfg!(target_os = "macos") {
+                        "-f"
+                    } else {
+                        "-F"
+                    },
+                    tty.trim(),
+                    "cols",
+                    &width.to_string(),
+                ])
+                .status()
+                .unwrap();
+            assert!(status.success());
+            assert!(
+                Command::new("kill")
+                    .args(["-WINCH", pid.trim()])
+                    .status()
+                    .unwrap()
+                    .success()
+            );
+            geometry.0 = *width;
+            thread::sleep(Duration::from_millis(100));
+        }
         let response = responses
             .iter()
             .find(|(at, _)| *at == index)
@@ -454,6 +506,11 @@ fn surface_from_output(output: &[u8], geometry: (usize, usize)) -> Surface {
                             color.into(),
                         )));
                     }
+                    Sgr::Background(color) => {
+                        surface.add_change(Change::Attribute(AttributeChange::Background(
+                            color.into(),
+                        )));
+                    }
                     Sgr::Underline(value) => {
                         surface.add_change(Change::Attribute(AttributeChange::Underline(value)));
                     }
@@ -476,7 +533,7 @@ fn surface_from_output(output: &[u8], geometry: (usize, usize)) -> Surface {
 fn script_command(geometry: (usize, usize)) -> Command {
     let mut command = Command::new("script");
     let shell_command = format!(
-        "stty rows {} cols {}; {}",
+        "stty rows {} cols {}; tty > \"$WPM_TTY_PATH\"; {}",
         geometry.1,
         geometry.0,
         "if [ -n \"$WPM_PID_PATH\" ]; then echo $$ > \"$WPM_PID_PATH\"; fi; exec \"$WPM_BIN\""
