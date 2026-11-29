@@ -8,6 +8,7 @@ mod layout_policy;
 mod menu;
 mod mode_select;
 mod result;
+mod russian_yo;
 mod settings;
 mod spanish_catalog;
 mod spanish_settings;

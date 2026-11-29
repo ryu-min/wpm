@@ -1,5 +1,6 @@
 mod catalog;
 pub(crate) mod course;
+mod normalization;
 mod settings;
 use crate::domain::Settings;
 use catalog::bundled_datasets;
@@ -27,6 +28,7 @@ impl Configuration {
         };
         config.init_tables()?;
         config.seed_datasets(bundled_datasets())?;
+        config.normalize_russian()?;
         Ok(config)
     }
 
@@ -43,6 +45,7 @@ impl Configuration {
         let config = Self { settings, conn };
         config.init_tables()?;
         config.seed_datasets(bundled_datasets())?;
+        config.normalize_russian()?;
         Ok(config)
     }
 

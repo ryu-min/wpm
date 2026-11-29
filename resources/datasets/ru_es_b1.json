@@ -1272,12 +1272,12 @@
     },
     {
       "id": "ru_es_b1:desabrochar",
-      "ru": "расстёгивать",
+      "ru": "расстегивать",
       "target": "desabrochar"
     },
     {
       "id": "ru_es_b1:abrochar",
-      "ru": "застёгивать",
+      "ru": "застегивать",
       "target": "abrochar"
     },
     {
@@ -2412,7 +2412,7 @@
     },
     {
       "id": "ru_es_b1:envoltorio",
-      "ru": "обёртка",
+      "ru": "обертка",
       "target": "envoltorio"
     },
     {
@@ -2447,7 +2447,7 @@
     },
     {
       "id": "ru_es_b1:inquilino",
-      "ru": "съёмщик",
+      "ru": "съемщик",
       "target": "inquilino"
     },
     {
@@ -2497,7 +2497,7 @@
     },
     {
       "id": "ru_es_b1:destornillador",
-      "ru": "отвёртка",
+      "ru": "отвертка",
       "target": "destornillador"
     },
     {
@@ -3107,7 +3107,7 @@
     },
     {
       "id": "ru_es_b1:templado",
-      "ru": "умеренно тёплый",
+      "ru": "умеренно теплый",
       "target": "templado"
     },
     {
@@ -3377,7 +3377,7 @@
     },
     {
       "id": "ru_es_b1:cachorro",
-      "ru": "детёныш",
+      "ru": "детеныш",
       "target": "cachorro"
     },
     {
@@ -3527,7 +3527,7 @@
     },
     {
       "id": "ru_es_b1:hurón",
-      "ru": "хорёк",
+      "ru": "хорек",
       "target": "hurón"
     },
     {
@@ -3667,7 +3667,7 @@
     },
     {
       "id": "ru_es_b1:mirlo",
-      "ru": "чёрный дрозд",
+      "ru": "черный дрозд",
       "target": "mirlo"
     },
     {
@@ -3937,7 +3937,7 @@
     },
     {
       "id": "ru_es_b1:atletismo",
-      "ru": "лёгкая атлетика",
+      "ru": "легкая атлетика",
       "target": "atletismo"
     },
     {
@@ -3972,7 +3972,7 @@
     },
     {
       "id": "ru_es_b1:halterofilia",
-      "ru": "тяжёлая атлетика",
+      "ru": "тяжелая атлетика",
       "target": "halterofilia"
     },
     {
@@ -4017,7 +4017,7 @@
     },
     {
       "id": "ru_es_b1:surf",
-      "ru": "сёрфинг",
+      "ru": "серфинг",
       "target": "surf"
     },
     {
@@ -4072,7 +4072,7 @@
     },
     {
       "id": "ru_es_b1:subcampeón",
-      "ru": "серебряный призёр",
+      "ru": "серебряный призер",
       "target": "subcampeón"
     },
     {
@@ -4367,7 +4367,7 @@
     },
     {
       "id": "ru_es_b1:jabalina",
-      "ru": "копьё для метания",
+      "ru": "копье для метания",
       "target": "jabalina"
     },
     {
@@ -4407,7 +4407,7 @@
     },
     {
       "id": "ru_es_b1:patín",
-      "ru": "конёк",
+      "ru": "конек",
       "target": "patín"
     },
     {

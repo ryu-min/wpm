@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "id": "topic_287",
-  "description": "Напомни об учёбе и уборке",
+  "description": "Напомни об учебе и уборке",
   "profile": "spanish-phrases",
   "level": "course",
   "entries": [
@@ -42,7 +42,7 @@
     },
     {
       "id": "topic_287:hurón",
-      "ru": "хорёк",
+      "ru": "хорек",
       "target": "hurón"
     },
     {

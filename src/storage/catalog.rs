@@ -21,6 +21,19 @@ struct TranslationPair {
     en: String,
 }
 
+// Shared by loading and migration so damaged sets retain the same diagnostics.
+pub(super) fn parse_translation_pairs(raw: &str) -> Result<Vec<(String, String)>> {
+    let pairs: Vec<TranslationPair> = serde_json::from_str(raw).map_err(invalid_data)?;
+    if pairs.is_empty()
+        || pairs
+            .iter()
+            .any(|p| p.ru.trim().is_empty() || p.en.trim().is_empty())
+    {
+        return Err(invalid_data("Empty or damaged translation set"));
+    }
+    Ok(pairs.into_iter().map(|p| (p.ru, p.en)).collect())
+}
+
 impl Configuration {
     pub(super) fn init_tables(&self) -> Result<()> {
         self.conn.execute_batch(
@@ -265,16 +278,7 @@ impl Configuration {
             [set_name],
             |row| row.get(0),
         )?;
-        let pairs: Vec<TranslationPair> =
-            serde_json::from_str(&pairs_json).map_err(invalid_data)?;
-        if pairs.is_empty()
-            || pairs
-                .iter()
-                .any(|p| p.ru.trim().is_empty() || p.en.trim().is_empty())
-        {
-            return Err(invalid_data("Empty or damaged translation set"));
-        }
-        Ok(pairs.into_iter().map(|p| (p.ru, p.en)).collect())
+        parse_translation_pairs(&pairs_json)
     }
 }
 

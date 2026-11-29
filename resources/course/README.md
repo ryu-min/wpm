@@ -17,3 +17,7 @@ Module `title` is the Spanish introductory phrase following that module's
 heading in the preserved `structure.html` snapshot. The generator extracts all
 eight phrases and the validator checks each phrase against its source module.
 These labels accompany stable module ids and leave the vocabulary unchanged.
+
+Русские учебные слова, подсказки, названия тем и описания публикуются с `е/Е` вместо `ё/Ё`. При вводе `е/ё` взаимозаменяемы в обе стороны с учётом регистра. Допустимая замена получает правильную подсветку и полный вклад в точность и WPM. В Typing настройка `Ignore case` управляет регистром, конвертация раскладки допускает клавиши `t` и U+0060 для русской `е/ё`. Тренировка курса сохраняет строгий регистр.
+
+Генератор курса применяет русскую нормализацию к опубликованным полям и значению `ru` в provenance. Исходные снимки, их SHA-256 и редакторские решения сохраняют исходное написание. Команды `python3 scripts/build_spanish_course.py` и `python3 scripts/validate_spanish_course.py --self-test` воспроизводят и проверяют подготовленные данные.

@@ -378,3 +378,33 @@ mod case_tests {
         assert_eq!(session.get_input(), "caf");
     }
 }
+
+#[cfg(test)]
+mod russian_tests {
+    use super::*;
+    #[test]
+    fn russian_variants_have_equal_stats_and_late_mark_keeps_time() {
+        for (target, input) in [("елка", "ёлка"), ("ёлка", "елка"), ("е", "е\u{308}")]
+        {
+            let mut session = TypingSession::new(target.into());
+            for ch in input.chars() {
+                session.add_char(ch);
+            }
+            session.finished_elapsed = Some(2.0);
+            assert_eq!(session.get_accuracy(), 1.0);
+            assert_eq!(
+                session.get_wpm(),
+                language_input::units(target).len() as f64 * 6.0
+            );
+        }
+        let mut session = TypingSession::new("е".into());
+        session.add_char('е');
+        session.finalize();
+        let stats = (session.get_elapsed_time(), session.get_wpm());
+        assert!(session.extend_result(Some('\u{308}')));
+        assert_eq!(session.get_accuracy(), 1.0);
+        assert_eq!((session.get_elapsed_time(), session.get_wpm()), stats);
+        session.remove_char();
+        assert!(session.get_input().is_empty());
+    }
+}

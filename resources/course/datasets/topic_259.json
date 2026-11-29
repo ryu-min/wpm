@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "id": "topic_259",
-  "description": "Обсуди учёбу за рубежом",
+  "description": "Обсуди учебу за рубежом",
   "profile": "spanish-phrases",
   "level": "course",
   "entries": [
@@ -37,7 +37,7 @@
     },
     {
       "id": "topic_259:estudios",
-      "ru": "учёба",
+      "ru": "учеба",
       "target": "estudios"
     },
     {

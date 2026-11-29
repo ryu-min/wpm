@@ -7,7 +7,7 @@
   "entries": [
     {
       "id": "topic_103:al horno",
-      "ru": "запечённый",
+      "ru": "запеченный",
       "target": "al horno"
     },
     {
@@ -52,7 +52,7 @@
     },
     {
       "id": "topic_103:guiso",
-      "ru": "тушёное блюдо",
+      "ru": "тушеное блюдо",
       "target": "guiso"
     },
     {

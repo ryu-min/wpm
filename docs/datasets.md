@@ -102,3 +102,9 @@ Module `title` is the Spanish introductory phrase following that module's
 heading in the preserved `structure.html` snapshot. The generator extracts all
 eight phrases and the validator checks each phrase against its source module.
 These labels accompany stable module ids and leave the vocabulary unchanged.
+
+Russian training text uses `е/Е` in place of `ё/Ё`. Both spellings are accepted when typing, with the selected case policy, correct highlighting and full Accuracy/WPM credit. Typing accepts the physical English keys `t` and U+0060 for Russian `е/ё` when layout conversion is enabled. Course training uses strict case matching.
+
+Opening `wordset.db` automatically normalizes Russian fields in existing and personal sets in one transaction. Local edits, ids, ordering and entry counts are preserved. Spellings that become identical remain separate entries. Repeated startup is idempotent. Damaged translation JSON is retained for the existing selection error.
+
+Descriptor validation rejects `ё/Ё` in Russian words, `ru` fields and descriptions with the filename and affected field or entry. Course generation normalizes published cues, topic titles, descriptions and provenance `ru` values. Preserved source snapshots, hashes and editorial decisions retain their original text. Run `python3 scripts/build_spanish_course.py` followed by `python3 scripts/validate_spanish_course.py --self-test` to reproduce and validate the generated catalog.

@@ -24,6 +24,10 @@ def key(value):
     return unicodedata.normalize('NFC', value).casefold()
 
 
+def russian(text):
+    return text.replace('ё', 'е').replace('Ё', 'Е')
+
+
 def generate():
     source_html = (COURSE / 'sources/structure.html').read_text()
     introductions = re.findall(r'<b>Модуль (\d+) .*?\n<span class=c19>(.*?)</span>', source_html)
@@ -50,12 +54,12 @@ def generate():
             block = structure[cursor:cursor + width]
             expected = [source['name']] if width == 1 else [f"{source['name']}, Lesson {n}" for n in range(1, 6)]
             assert [key(x['debug_name']) for x in block] == [key(x) for x in expected], source['id']
-            topic = {'id': source['id'], 'title': source['title'], 'start': position * width + 1, 'end': (position + 1) * width, 'source_name': source['name'], 'source_sections': block, 'dataset_id': None, 'alternatives': {}}
+            topic = {'id': source['id'], 'title': russian(source['title']), 'start': position * width + 1, 'end': (position + 1) * width, 'source_name': source['name'], 'source_sections': block, 'dataset_id': None, 'alternatives': {}}
             dataset_id = legacy_ids.get(index + 1, source['id'].replace('-', '_'))
             entries = []
             for row in source['rows']:
                 decision = decisions[row['form']]
-                target, ru = decision['target'], decision['ru']
+                target, ru = decision['target'], russian(decision['ru'])
                 target_key = key(target)
                 duplicate = target_key in owners
                 if not duplicate:

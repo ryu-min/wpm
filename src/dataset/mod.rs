@@ -93,6 +93,9 @@ impl Dataset {
                     .into(),
             );
         }
+        if self.description.contains(['ё', 'Ё']) {
+            return Err("description must use е/Е instead of ё/Ё".into());
+        }
         if self.entries.is_empty() {
             return Err("entries must not be empty".into());
         }
@@ -102,6 +105,9 @@ impl Dataset {
             let check = || -> Result<(), String> {
                 if self.profile.typing() {
                     let word = value.as_str().ok_or("expected a word string")?;
+                    if self.profile == Profile::TypingRu && word.contains(['ё', 'Ё']) {
+                        return Err("typing-ru word must use е/Е instead of ё/Ё".into());
+                    }
                     if !text(word) || word.chars().any(char::is_whitespace) {
                         return Err("invalid typing word".into());
                     }
@@ -116,6 +122,9 @@ impl Dataset {
                     }
                     if !ids.insert(pair.id.clone()) {
                         return Err(format!("duplicate entry id {}", pair.id));
+                    }
+                    if pair.ru.contains(['ё', 'Ё']) {
+                        return Err(format!("entry {} ru must use е/Е instead of ё/Ё", pair.id));
                     }
                     if !text(&pair.ru)
                         || !pair
@@ -166,5 +175,32 @@ impl Dataset {
             .iter()
             .map(|v| serde_json::from_value(v.clone()).unwrap())
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod russian_tests {
+    use super::*;
+    #[test]
+    fn rejects_yo_with_field_and_source_diagnostics() {
+        let base = serde_json::json!({"schema_version":1,"id":"test_ru","description":"Русские слова","profile":"typing-ru","entries":["еж"]});
+        for field in ["description", "entries"] {
+            let mut value = base.clone();
+            if field == "description" {
+                value[field] = "Ёж".into();
+            } else {
+                value[field][0] = "ёж".into();
+            }
+            let error = Dataset::parse("test_ru.json", &value.to_string()).unwrap_err();
+            assert!(error.contains("test_ru.json"));
+            assert!(error.contains(if field == "description" {
+                "description"
+            } else {
+                "entry 1"
+            }));
+        }
+        let value = serde_json::json!({"schema_version":1,"id":"test_ru","description":"Переводы","profile":"translation-ru-en","entries":[{"id":"test_ru:0","ru":"ёж","target":"hedgehog"}]});
+        let error = Dataset::parse("test_ru.json", &value.to_string()).unwrap_err();
+        assert!(error.contains("test_ru:0 ru"));
     }
 }

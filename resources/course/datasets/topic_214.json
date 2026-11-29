@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "id": "topic_214",
-  "description": "Расскажи о телезвёздах",
+  "description": "Расскажи о телезвездах",
   "profile": "spanish-phrases",
   "level": "course",
   "entries": [
@@ -57,7 +57,7 @@
     },
     {
       "id": "topic_214:peinado",
-      "ru": "причёска",
+      "ru": "прическа",
       "target": "peinado"
     },
     {

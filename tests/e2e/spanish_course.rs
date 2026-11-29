@@ -689,7 +689,7 @@ fn replaced_exam_answer(screen: &str) -> Vec<u8> {
 }
 
 fn append_exam_answers(
-    keys: &mut Vec<&'static [u8]>,
+    keys: &mut Vec<&[u8]>,
     responses: &mut Vec<super::common::ScreenResponse>,
     count: usize,
     respond: fn(&str) -> Vec<u8>,
@@ -1307,4 +1307,121 @@ fn error_training_excludes_accepted_alternative_from_every_round() {
         assert!(!r.screens[index].contains("piso"));
     }
     assert!(r.screens[done].contains("100.0%"));
+}
+
+#[test]
+fn russian_yo_is_normalized_and_accepted_in_training_and_five_error_rounds() {
+    fn entries() -> Vec<Value> {
+        catalog()["modules"][0]["topics"][3]["entries"]
+            .as_array()
+            .unwrap()
+            .clone()
+    }
+    fn aunt_wrong(screen: &str) -> Vec<u8> {
+        if screen.lines().any(|l| l.trim() == "тетя") {
+            return b"wrong".to_vec();
+        }
+        for e in entries() {
+            if screen
+                .lines()
+                .any(|l| l.trim() == e["ru"].as_str().unwrap())
+            {
+                return e["target"].as_str().unwrap().as_bytes().to_vec();
+            }
+        }
+        panic!("unrecognized question {screen}");
+    }
+    let data = TestDataDir::new();
+    let c = catalog();
+    let module = &c["modules"][0];
+    let topic = &module["topics"][3];
+    selected_exam(&data, module, topic);
+    let text = entries()
+        .iter()
+        .map(|e| {
+            format!(
+                "{} {}",
+                e["ru"].as_str().unwrap().replace('е', "ё"),
+                e["target"].as_str().unwrap()
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    // Switch the remembered exam to ordinary training.
+    let mut keys = vec![DOWN, DOWN, LEFT, ENTER];
+    let chunks = text_keys(&text);
+    keys.extend(chunks.iter().map(Vec::as_slice));
+    let finish = keys.len() - 1;
+    keys.extend([ESC, ESC]);
+    let r = run_course_capture(&keys, data.as_ref(), (120, 40), &[]);
+    assert!(
+        r.screens[finish].contains("100.0%"),
+        "{}",
+        r.screens[finish]
+    );
+    selected_exam(&data, module, topic);
+    let mut keys = vec![ENTER];
+    let mut responses = vec![];
+    let exam_end = append_exam_answers(&mut keys, &mut responses, entries().len(), aunt_wrong);
+    keys.extend([ENTER]); // open error review
+    let review = keys.len() - 1;
+    keys.extend([ESC, DOWN, ENTER]);
+    keys.push("Т".as_bytes());
+    let wrong_case = keys.len() - 1;
+    keys.push(b"\x7f");
+    keys.push("тё".as_bytes());
+    let correct_yo = keys.len() - 1;
+    keys.push("тя tía".as_bytes());
+    keys.push(ENTER);
+    let remaining = "тётя tía\n".repeat(3) + "тётя tía";
+    let remaining_chunks = text_keys(&remaining);
+    keys.extend(remaining_chunks.iter().map(Vec::as_slice));
+    let first_end = keys.len() - 1;
+    keys.push(ENTER);
+    let rounds = "тётя tía\n".repeat(4) + "тётя tía";
+    let chunks = text_keys(&rounds);
+    keys.extend(chunks.iter().map(Vec::as_slice));
+
+    let second_end = keys.len() - 1;
+    keys.extend([ESC, ESC]);
+    let r = run_course_capture(&keys, data.as_ref(), (120, 40), &responses);
+    use termwiz::color::ColorAttribute;
+    assert!(
+        r.cells[wrong_case]
+            .iter()
+            .any(|(c, a)| c == "т" && a.foreground() == ColorAttribute::PaletteIndex(1))
+    );
+    assert!(
+        r.cells[correct_yo]
+            .iter()
+            .any(|(c, a)| c == "е" && a.foreground() == ColorAttribute::PaletteIndex(2))
+    );
+    assert!(
+        r.screens[exam_end].contains("12 из 13"),
+        "{}",
+        r.screens[exam_end]
+    );
+    assert!(r.screens[review].contains("тетя"), "{}", r.screens[review]);
+    for end in [first_end, second_end] {
+        assert!(r.screens[end].contains("100.0%"), "{}", r.screens[end]);
+    }
+}
+
+#[test]
+fn normalized_russian_topic_title_is_visible_on_menu_and_training() {
+    let data = TestDataDir::new();
+    let c = catalog();
+    let module = &c["modules"][4];
+    let topic = &module["topics"][2];
+    selected_exam(&data, module, topic);
+    let r = run_course_capture(
+        &[b"", DOWN, DOWN, LEFT, ENTER, ESC, ESC],
+        data.as_ref(),
+        (120, 30),
+        &[],
+    );
+    let title = topic["title"].as_str().unwrap();
+    assert!(title.contains("своем"), "{title}");
+    assert!(r.screens[0].contains(title), "{}", r.screens[0]);
+    assert!(r.screens[4].contains(title), "{}", r.screens[4]);
 }

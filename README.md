@@ -128,3 +128,7 @@ spaces while preserving Spanish accents and ñ. Results last for the session.
 The offline course covers the published [Spanish from Russian vocabulary](https://duome.eu/vocabulary/ru/es/skills).
 Later topics span five consecutive sections sharing a vocabulary list. See the
 [dataset guide](docs/datasets.md) for sources and validation.
+
+Russian training text uses `е/Е` in place of `ё/Ё`. Both spellings are accepted when typing, with the selected case policy, correct highlighting and full Accuracy/WPM credit. Typing accepts the physical English keys `t` and U+0060 for Russian `е/ё` when layout conversion is enabled. Course training uses strict case matching.
+
+Opening `wordset.db` automatically normalizes Russian fields in existing and personal sets in one transaction. Local edits, ids, ordering and entry counts are preserved. Spellings that become identical remain separate entries. Repeated startup is idempotent. Damaged translation JSON is retained for the existing selection error.

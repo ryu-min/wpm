@@ -22,6 +22,10 @@ def key(text):
     return unicodedata.normalize('NFC', text).casefold()
 
 
+def russian(text):
+    return text.replace('ё', 'е').replace('Ё', 'Е')
+
+
 def validate(manifest=None, evidence=None):
     manifest = manifest or load(COURSE / 'manifest.json')
     evidence = evidence or load(COURSE / 'provenance.json')
@@ -58,6 +62,7 @@ def validate(manifest=None, evidence=None):
     owner = {}
     pairs = {}
     for r in rows:
+        assert r['ru'] == russian(r['ru']), 'unnormalized Russian cue'
         assert r['source_url'].startswith('https://duome.eu/vocabulary/ru/es/skills#s'), 'missing source'
         assert r['normalization'], 'missing normalization'
         source_topic = 'topic-' + r['id'].split('-')[1]
@@ -66,6 +71,8 @@ def validate(manifest=None, evidence=None):
         assert r['ru'].count('(') == r['ru'].count(')'), 'truncated parenthesis in cue'
         first = owner.setdefault(key(r['target']), (r['topic_id'],r['entry_id']))
         assert first == (r['owner_topic_id'],r['entry_id']), 'wrong first owner'
+        if r['decision'] == 'included':
+            assert r['ru'] == russian(editorial[r['form']]['ru']), 'editorial Russian cue mismatch'
         pair = (r['ru'],r['target'])
         assert r['entry_id'] not in pairs or pairs[r['entry_id']] == pair, 'conflicting pair'
         pairs[r['entry_id']] = pair
@@ -82,6 +89,7 @@ def validate(manifest=None, evidence=None):
     for module in modules:
         next_section = 1
         for t in module['topics']:
+            assert t['title'] == russian(t['title']), 'unnormalized topic title'
             assert t['start'] == next_section, 'range boundary mismatch'
             width = t['end'] - t['start'] + 1
             expected = [t['source_name']] if width == 1 else [f"{t['source_name']}, Lesson {i}" for i in range(1,6)]
@@ -94,6 +102,8 @@ def validate(manifest=None, evidence=None):
             if t['dataset_id'] is None:
                 continue
             d = load(COURSE / 'datasets' / (t['dataset_id']+'.json'))
+            assert d['description'] == russian(d['description']), 'unnormalized description'
+            assert all(e['ru'] == russian(e['ru']) for e in d['entries']), 'unnormalized descriptor cue'
             assert d['id'] == t['dataset_id'] and d['entries'], 'invalid descriptor link'
             for entry in d['entries']:
                 same_cue = {e['target'] for e in d['entries'] if e['ru'] == entry['ru'] and e['target'] != entry['target']}
@@ -119,6 +129,8 @@ def self_test():
     m = load(COURSE / 'manifest.json')
     p = load(COURSE / 'provenance.json')
     variants=[]
+    q=deepcopy(p);q['source_rows'][0]['ru']='ёж';variants.append((m,q))
+    q=deepcopy(m);q['modules'][0]['topics'][0]['title']='Ёж';variants.append((q,p))
     q=deepcopy(p);q['source_rows'].pop();variants.append((m,q))
     q=deepcopy(p);q['source_rows'][0]['source_url']='';variants.append((m,q))
     q=deepcopy(p);q['source_rows'][0]['ru']='ошибка';variants.append((m,q))

@@ -29,13 +29,28 @@ pub(crate) fn equivalent(input: &str, target: &str, language: Language) -> bool 
     if input == target {
         return true;
     }
-    if language == Language::Exact {
-        return false;
-    }
     let mut i = input.chars();
     let mut t = target.chars();
     match (i.next(), i.next(), t.next(), t.next()) {
         (Some(i), None, Some(t), None) => {
+            let russian_variant = match t {
+                'е' => Some('ё'),
+                'ё' => Some('е'),
+                'Е' => Some('Ё'),
+                'Ё' => Some('Е'),
+                _ => None,
+            };
+            if russian_variant == Some(i) {
+                return true;
+            }
+            if language == Language::Exact {
+                return false;
+            }
+            if russian_variant
+                .is_some_and(|variant| interpret_char_for_target_layout(i, variant) == variant)
+            {
+                return true;
+            }
             if interpret_char_for_target_layout(i, t) == t {
                 return true;
             }
@@ -294,5 +309,47 @@ mod tests {
         let mut text = "a\u{301}".to_string();
         pop_grapheme(&mut text);
         assert!(text.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod russian_tests {
+    use crate::domain::TypingSession;
+
+    #[test]
+    fn russian_variants_preserve_case_layout_and_foreign_targets() {
+        for layout in [false, true] {
+            for ignore_case in [false, true] {
+                let session = TypingSession::new(String::new())
+                    .with_layout_conversion(layout)
+                    .with_ignore_case(ignore_case);
+                for target in ["е", "ё", "Е", "Ё", "е\u{308}"] {
+                    for input in ["е", "ё", "Е", "Ё", "е\u{308}", "t", "`", "T", "~", "e", "э"]
+                    {
+                        let upper = target == "Е" || target == "Ё";
+                        let expected = match input {
+                            "е" | "ё" | "е\u{308}" => !upper || ignore_case,
+                            "Е" | "Ё" => upper || ignore_case,
+                            "t" | "`" => layout && (!upper || ignore_case),
+                            "T" | "~" => layout && (upper || ignore_case),
+                            _ => false,
+                        };
+                        assert_eq!(
+                            session.accepts(0, input, target),
+                            expected,
+                            "{input:?} -> {target:?}, layout={layout}, case={ignore_case}"
+                        );
+                    }
+                }
+                for (input, target, expected) in [
+                    ("е", "t", layout),
+                    ("ё", "`", layout),
+                    ("ё", "t", false),
+                    ("е", "`", false),
+                ] {
+                    assert_eq!(session.accepts(0, input, target), expected);
+                }
+            }
+        }
     }
 }
